@@ -1,0 +1,62 @@
+[
+  {
+    "id": "demo-clean-page",
+    "title": "Demo: Trail maintenance schedule for an invented park",
+    "description": "Invented request for the maintenance schedule of a park that does not exist.",
+    "requestNumber": "2026-90001-DEMO",
+    "department": "Demo Department of Trails",
+    "requesterType": "Individual",
+    "dateClosed": "2026-03-04",
+    "quality": { "ocr": "embedded_exact", "confidence": "exact", "meanConfidence": 99, "warning": "none", "pageType": "letter" },
+    "pages": [
+      "This invented letter describes trail maintenance at Demo Park.\n\nCrews clear the north loop every spring and replace signs as needed. Questions go to trails@example.org or 902-555-0101."
+    ]
+  },
+  {
+    "id": "demo-poor-scan",
+    "title": "Demo: Poorly scanned ferry memo",
+    "description": "Invented example of a faint scan whose OCR text carries a warning.",
+    "requestNumber": "2026-90002-DEMO",
+    "department": "Demo Department of Ferries",
+    "requesterType": "Media",
+    "dateClosed": "2026-02-11",
+    "quality": { "ocr": "weak_ocr", "confidence": "low", "meanConfidence": 41, "warning": "ocr_not_quote_safe", "pageType": "memo" },
+    "pages": [
+      "This invented page imitates a bad scan, so the OCR text is garbled.\n\nMem0 re: wintcr ferry tirnetable. Sai1ings m4y be c4ncelled in h1gh winds."
+    ]
+  },
+  {
+    "id": "demo-redaction",
+    "title": "Demo: Email with withheld personal information",
+    "description": "Invented example of a release where part of a page is redacted.",
+    "requestNumber": "2026-90003-DEMO",
+    "department": "Demo Department of Libraries",
+    "requesterType": "Individual",
+    "dateClosed": "2026-01-20",
+    "quality": { "ocr": "good_ocr", "confidence": "high", "meanConfidence": 92, "warning": "visual_check_needed", "pageType": "email" },
+    "pages": [
+      "Invented email about a late library book.\n\nFrom: [REDACTED - invented example of withheld personal information]\nTo: desk@example.org\n\nPlease renew the atlas for two more weeks."
+    ]
+  },
+  {
+    "id": "demo-table",
+    "title": "Demo: Culvert inspection table",
+    "description": "Invented example of a page with a reconstructed table.",
+    "requestNumber": "2026-90004-DEMO",
+    "department": "Demo Department of Trails",
+    "requesterType": "Business",
+    "dateClosed": "2025-12-15",
+    "quality": { "ocr": "good_ocr", "confidence": "high", "meanConfidence": 95, "warning": "none", "pageType": "table" },
+    "pages": [
+      "Invented Culvert inspection results.\n\nCulvert C-1: good. Culvert C-2: blocked."
+    ],
+    "table": {
+      "title": "Invented culvert inspections",
+      "columns": ["Culvert", "Condition", "Cost estimate"],
+      "rows": [
+        ["C-1", "Good", "0"],
+        ["C-2", "Blocked", "1200"]
+      ]
+    }
+  }
+]

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nsfoi.local/schemas/foipop.record-artifact.v1.json",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema", "record_id", "artifact_version", "official_source_url", "official_pdf_url", "quality", "blocks", "provenance_ref", "residuals", "build_inputs", "aliases"],
+  "properties": {
+    "schema": {"const": "foipop.record-artifact/v1"},
+    "record_id": {"$ref": "#/$defs/key"},
+    "artifact_version": {"$ref": "#/$defs/digest"},
+    "official_source_url": {"type": ["string", "null"]},
+    "official_pdf_url": {"type": ["string", "null"]},
+    "quality": {"$ref": "#/$defs/quality"},
+    "blocks": {"type": "array", "items": {"$ref": "#/$defs/block"}},
+    "provenance_ref": {"type": ["string", "null"]},
+    "residuals": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["block_id", "reason", "evidence_refs"], "properties": {"block_id": {"type": ["string", "null"]}, "reason": {"$ref": "#/$defs/nonempty"}, "evidence_refs": {"$ref": "#/$defs/refs"}}}},
+    "build_inputs": {"type": "object", "propertyNames": {"$ref": "#/$defs/key"}, "additionalProperties": {"$ref": "#/$defs/build_identifier"}},
+    "aliases": {"type": "object", "propertyNames": {"$ref": "#/$defs/block_id"}, "additionalProperties": {"$ref": "#/$defs/block_id"}}
+  },
+  "$defs": {
+    "key": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,255}$"},
+    "nonempty": {"type": "string", "minLength": 1},
+    "build_identifier": {"description": "Public version/digest identifiers only, never paths, raw attempts, prompts or credentials. Producer must use digests for private inputs.", "type": "string", "pattern": "^(?![A-Za-z]:/)(?!https?:)(?!file:)(?!data:)(?!(?:home|tmp|run|runs|attempts|private|exports|data)/)[A-Za-z0-9][A-Za-z0-9_.:/+-]{0,255}$"},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "block_id": {"type": "string", "pattern": "^b-[0-9a-f]{32}$"},
+    "refs": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/key"}},
+    "supported_refs": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/key"}},
+    "quality": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "public_warning", "ocr_quality", "confidence_bucket"],
+      "properties": {"status": {"enum": ["candidate", "validated", "unresolved"]}, "public_warning": {"type": "array", "items": {"$ref": "#/$defs/nonempty"}}, "ocr_quality": {"$ref": "#/$defs/nonempty"}, "confidence_bucket": {"$ref": "#/$defs/nonempty"}}
+    },
+    "box": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": 0, "maximum": 1}},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["pdf_sha256", "page_number", "region_id", "selector"],
+      "properties": {"pdf_sha256": {"$ref": "#/$defs/digest"}, "page_number": {"type": "integer", "minimum": 1}, "region_id": {"$ref": "#/$defs/key"}, "selector": {"$ref": "#/$defs/key"}, "bbox": {"$ref": "#/$defs/box"}}
+    },
+    "value": {
+      "description": "Visible raw transcription and normalized source-backed value. Non-value states never carry a number; redacted raw is empty. No inferred hidden content.",
+      "type": "object", "additionalProperties": false,
+      "required": ["raw", "value", "state", "basis", "evidence_refs", "estimate"],
+      "properties": {
+        "raw": {"type": "string"}, "value": {"type": ["string", "number", "boolean", "null"]},
+        "state": {"enum": ["present", "blank", "missing", "unreadable", "redacted", "unresolved"]},
+        "basis": {"enum": ["transcription", "printed", "source_table", "estimated", "unknown", "unresolved", "redacted"]},
+        "format": {"type": "object", "additionalProperties": false, "required": ["locale", "unit", "percent"], "properties": {"locale": {"enum": ["en-CA", "fr-CA"]}, "unit": {"type": "string", "maxLength": 32}, "percent": {"enum": ["none", "points", "fraction"]}}},
+        "evidence_refs": {"$ref": "#/$defs/supported_refs"},
+        "estimate": {"oneOf": [{"type": "null"}, {"type": "object", "additionalProperties": false, "required": ["lower", "upper", "precision", "calibration_refs"], "properties": {"lower": {"type": "number"}, "upper": {"type": "number"}, "precision": {"$ref": "#/$defs/nonempty"}, "calibration_refs": {"$ref": "#/$defs/supported_refs"}}}]}
+      }
+    },
+    "text": {"description": "At sealing, every nonempty factual leaf requires visible evidence and trusted selected-content binding. Without explicit refs, inherit the block refs.", "type": "object", "additionalProperties": false, "required": ["text", "basis"], "properties": {"text": {"type": "string"}, "basis": {"enum": ["transcription", "inference"]}, "evidence_refs": {"$ref": "#/$defs/supported_refs"}}},
+    "heading": {"type": "object", "additionalProperties": false, "required": ["text", "basis", "level"], "properties": {"text": {"type": "string"}, "basis": {"const": "transcription"}, "level": {"type": "integer", "minimum": 1, "maximum": 6}, "evidence_refs": {"$ref": "#/$defs/supported_refs"}}},
+    "list": {"type": "object", "additionalProperties": false, "required": ["items", "ordered"], "properties": {"items": {"type": "array", "items": {"$ref": "#/$defs/text"}}, "ordered": {"type": "boolean"}, "start": {"type": "integer", "minimum": 0}}},
+    "fields": {"type": "object", "additionalProperties": false, "required": ["fields", "body"], "properties": {"fields": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["label", "value"], "properties": {"label": {"type": "string"}, "value": {"$ref": "#/$defs/value"}}}}, "body": {"$ref": "#/$defs/text"}}},
+    "table": {
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "row_count", "column_count", "cells", "notes"],
+      "properties": {
+        "title": {"type": "string"}, "row_count": {"type": "integer", "minimum": 1}, "column_count": {"type": "integer", "minimum": 1},
+        "notes": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+        "cells": {"type": "array", "minItems": 1, "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "row", "column", "rowspan", "colspan", "role", "headers", "unit", "data"],
+          "properties": {"id": {"$ref": "#/$defs/key"}, "row": {"type": "integer", "minimum": 0}, "column": {"type": "integer", "minimum": 0}, "rowspan": {"type": "integer", "minimum": 1}, "colspan": {"type": "integer", "minimum": 1}, "role": {"enum": ["data", "row_header", "column_header"]}, "headers": {"$ref": "#/$defs/refs"}, "unit": {"type": "string"}, "data": {"$ref": "#/$defs/value"}}
+        }}
+      }
+    },
+    "axis": {
+      "type": "object", "additionalProperties": false, "required": ["label", "unit", "scale", "domain", "reverse"],
+      "properties": {"label": {"type": "string"}, "unit": {"type": "string"}, "scale": {"enum": ["linear", "log", "time", "category", "unknown"]}, "domain": {"oneOf": [{"type": "null"}, {"type": "array", "minItems": 1, "items": {"type": ["number", "string"]}}]}, "reverse": {"type": "boolean"}}
+    },
+    "chart": {
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "chart_type", "x_axis", "y_axis", "stack", "series", "notes"],
+      "properties": {
+        "title": {"type": "string"}, "chart_type": {"enum": ["bar", "line", "scatter", "area", "stacked_bar", "pie", "mixed", "unknown"]},
+        "x_axis": {"$ref": "#/$defs/axis"}, "y_axis": {"$ref": "#/$defs/axis"}, "stack": {"enum": ["none", "zero", "normalize", "unknown"]},
+        "notes": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+        "series": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["id", "label", "points"], "properties": {"id": {"$ref": "#/$defs/key"}, "label": {"type": "string"}, "points": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "x", "y"], "properties": {"id": {"$ref": "#/$defs/key"}, "x": {"$ref": "#/$defs/value"}, "y": {"$ref": "#/$defs/value"}}}}}}}
+      }
+    },
+    "diagram": {
+      "type": "object", "additionalProperties": false, "required": ["description", "description_basis", "spatial", "nodes", "edges"],
+      "properties": {
+        "description": {"type": "string"}, "description_basis": {"const": "inference"}, "spatial": {"type": "boolean"},
+        "nodes": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"$ref": "#/$defs/key"}, "label": {"$ref": "#/$defs/value"}}}},
+        "edges": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "source", "target", "label", "evidence_refs", "state"], "oneOf": [{"required": ["direction"]}, {"required": ["directed"]}], "properties": {"id": {"$ref": "#/$defs/key"}, "source": {"$ref": "#/$defs/key"}, "target": {"$ref": "#/$defs/key"}, "label": {"type": "string"}, "direction": {"enum": ["directed", "undirected", "bidirectional", "unknown"]}, "directed": {"type": "boolean"}, "evidence_refs": {"$ref": "#/$defs/refs"}, "state": {"enum": ["verified", "unresolved"]}}}}
+      }
+    },
+    "image": {
+      "description": "mask_applied is compatibility metadata, not authority. Sealing additionally requires a trusted mask receipt bound to owned source-image bytes, output digest, geometry and mask revision.",
+      "type": "object", "additionalProperties": false,
+      "required": ["src", "sha256", "mime", "width", "height", "bbox", "source_image_sha256", "justification", "alt", "description", "encoding", "mask_applied"],
+      "properties": {"src": {"type": "string"}, "sha256": {"$ref": "#/$defs/digest"}, "mime": {"enum": ["image/webp", "image/avif", "image/png"]}, "width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1}, "bbox": {"$ref": "#/$defs/box"}, "source_image_sha256": {"$ref": "#/$defs/digest"}, "justification": {"$ref": "#/$defs/nonempty"}, "alt": {"type": "string"}, "description": {"$ref": "#/$defs/text"}, "encoding": {"$ref": "#/$defs/nonempty"}, "mask_applied": {"const": true}}
+    },
+    "redaction": {"type": "object", "additionalProperties": false, "required": ["state"], "properties": {"state": {"const": "redacted"}}},
+    "unresolved": {"type": "object", "additionalProperties": false, "required": ["reason", "visible_text"], "properties": {"reason": {"$ref": "#/$defs/nonempty"}, "visible_text": {"type": "string"}}},
+    "block": {
+      "type": "object", "additionalProperties": false, "required": ["id", "kind", "source", "evidence_refs", "quality", "content"],
+      "properties": {"id": {"$ref": "#/$defs/block_id"}, "kind": {"enum": ["heading", "paragraph", "list", "email", "form", "table", "chart", "diagram", "image", "redaction", "unresolved"]}, "source": {"$ref": "#/$defs/source"}, "evidence_refs": {"$ref": "#/$defs/supported_refs"}, "quality": {"$ref": "#/$defs/quality"}, "content": {"type": "object"}},
+      "allOf": [
+        {"if": {"properties": {"kind": {"const": "heading"}}}, "then": {"properties": {"content": {"$ref": "#/$defs/heading"}}}},
+        {"if": {"properties": {"kind": {"const": "paragraph"}}}, "then": {"properties": {"content": {"$ref": "#/$defs/text"}}}},
+        {"if": {"properties": {"kind": {"const": "list"}}}, "then": {"properties": {"content": {"$ref": "#/$defs/list"}}}},
+        {"if": {"properties": {"kind": {"enum": ["email", "form"]}}}, "then": {"properties": {"content": {"$ref": "#/$defs/fields"}}}},
+        {"if": {"properties": {"kind": {"const": "table"}}}, "then": {"properties": {"content": {"$ref": "#/$defs/table"}}}},
+        {"if": {"properties": {"kind": {"const": "chart"}}}, "then": {"properties": {"content": {"$ref": "#/$defs/chart"}}}},
+        {"if": {"properties": {"kind": {"const": "diagram"}}}, "then": {"properties": {"content": {"$ref": "#/$defs/diagram"}}}},
+        {"if": {"properties": {"kind": {"const": "image"}}}, "then": {"properties": {"content": {"$ref": "#/$defs/image"}}}},
+        {"if": {"properties": {"kind": {"const": "redaction"}}}, "then": {"properties": {"content": {"$ref": "#/$defs/redaction"}}}},
+        {"if": {"properties": {"kind": {"const": "unresolved"}}}, "then": {"properties": {"content": {"$ref": "#/$defs/unresolved"}}}}
+      ]
+    }
+  }
+}

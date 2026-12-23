@@ -1,0 +1,30 @@
+{
+  "name": "foipop-public-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "audit:access": "python3 scripts/audit-access.py",
+    "audit:identity": "python3 scripts/check-deployment-identity.py",
+    "build:d1-sql": "node scripts/build-d1-sql-chunks.mjs",
+    "dev": "cf dev --mode local",
+    "seed:local": "node --experimental-strip-types scripts/seed-local.mjs",
+    "fixture:compact": "node --experimental-strip-types src/compact-local.mjs",
+    "deploy": "cf deploy --dry-run --mode production",
+    "test": "node --experimental-strip-types --test src/*.test.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.config.json",
+    "lint:oxlint": "oxlint --config oxlint.config.ts src scripts"
+  },
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "0.1.0",
+    "@cloudflare/workers-types": "^5.20261006.1",
+    "@types/node": "^22.20.8",
+    "cf": "^1.1.0",
+    "esbuild": "0.28.1",
+    "miniflare": "5.20261001.0-alpha",
+    "oxlint": "1.94.0",
+    "tsrs": "0.25.0-ts7.1.0-beta",
+    "typescript": "^5.5.4",
+    "wrangler": "^4.173.1"
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nsfoi.local/schemas/foipop.table-dataset.v1.json",
+  "description": "FROZEN WP0 contract (docs/81_RECORD_VALUE_CONTRACT.md#frozen-table-dataset-contract). A standalone, self-digesting table dataset bound to one record. Record-artifact v1 is unchanged and never upgraded into this shape.",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema", "dataset_id", "revision", "record_id", "block_id", "official_source_url", "official_pdf_url", "title", "parts", "row_count", "column_count", "cells", "notes", "coverage"],
+  "properties": {
+    "schema": {"const": "foipop.table-dataset/v1"},
+    "dataset_id": {"type": "string", "pattern": "^ds-[0-9a-f]{32}$"},
+    "revision": {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"},
+    "record_id": {"$ref": "foipop.record-artifact.v1.json#/$defs/key"},
+    "block_id": {"oneOf": [{"type": "null"}, {"$ref": "foipop.record-artifact.v1.json#/$defs/block_id"}]},
+    "official_source_url": {"type": ["string", "null"]},
+    "official_pdf_url": {"type": ["string", "null"]},
+    "title": {"type": "string"},
+    "parts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/part"}},
+    "row_count": {"type": "integer", "minimum": 1},
+    "column_count": {"type": "integer", "minimum": 1},
+    "cells": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/cell"}},
+    "notes": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["text", "basis"], "properties": {"text": {"type": "string"}, "basis": {"enum": ["transcription", "inference"]}}}},
+    "row_kinds": {"type": "array", "items": {"$ref": "#/$defs/row_kind"}},
+    "caption": {"$ref": "#/$defs/caption"},
+    "coverage": {"type": "object", "additionalProperties": false, "required": ["total", "verified", "unverified", "residual"],
+      "properties": {"total": {"type": "integer", "minimum": 1}, "verified": {"type": "integer", "minimum": 0}, "unverified": {"type": "integer", "minimum": 0}, "residual": {"type": "integer", "minimum": 0}}}
+  },
+  "$defs": {
+    "coord": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
+    "part": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "pdf_sha256", "page_number", "bbox", "transform"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^part-(0|[1-9][0-9]*)$"},
+        "pdf_sha256": {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"},
+        "page_number": {"type": "integer", "minimum": 1},
+        "bbox": {"$ref": "foipop.record-artifact.v1.json#/$defs/box"},
+        "transform": {
+          "type": "object", "additionalProperties": false,
+          "required": ["mediabox", "cropbox", "rotation", "raster_sha256", "raster_width", "raster_height"],
+          "properties": {
+            "mediabox": {"$ref": "#/$defs/coord"}, "cropbox": {"$ref": "#/$defs/coord"},
+            "rotation": {"enum": [0, 90, 180, 270]},
+            "raster_sha256": {"oneOf": [{"type": "null"}, {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"}]},
+            "raster_width": {"type": ["integer", "null"], "minimum": 1},
+            "raster_height": {"type": ["integer", "null"], "minimum": 1}
+          }
+        }
+      }
+    },
+    "caption": {
+      "type": "object", "additionalProperties": false,
+      "required": ["text", "part", "source_bbox", "witnesses"],
+      "properties": {
+        "text": {"type": "string", "minLength": 1},
+        "part": {"type": "string", "pattern": "^part-(0|[1-9][0-9]*)$"},
+        "source_bbox": {"$ref": "foipop.record-artifact.v1.json#/$defs/box"},
+        "witnesses": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/witness"}}
+      }
+    },
+    "row_kind": {
+      "type": "object", "additionalProperties": false,
+      "required": ["row", "kind", "evidence", "cells"],
+      "properties": {
+        "row": {"type": "integer", "minimum": 0},
+        "kind": {"enum": ["total", "subtotal"]},
+        "evidence": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["printed_emphasis", "printed_label"]}},
+        "cells": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^cell-(0|[1-9][0-9]*)$"}}
+      }
+    },
+    "witness": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ancestry", "tool", "read", "receipt_sha256"],
+      "properties": {
+        "ancestry": {"enum": ["pdf_text_layer", "raster_ocr", "blind_vision", "adjudication", "model_candidate"]},
+        "tool": {"type": "object", "additionalProperties": false, "required": ["name", "version"], "properties": {"name": {"$ref": "foipop.record-artifact.v1.json#/$defs/key"}, "version": {"$ref": "foipop.record-artifact.v1.json#/$defs/key"}}},
+        "read": {"type": "string"},
+        "receipt_sha256": {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"}
+      }
+    },
+    "cell": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "part", "row", "column", "rowspan", "colspan", "role", "headers", "unit", "source_bbox", "raw", "value", "state", "basis", "verification", "reason", "witnesses"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^cell-(0|[1-9][0-9]*)$"},
+        "part": {"type": ["string", "null"], "pattern": "^part-(0|[1-9][0-9]*)$"},
+        "row": {"type": "integer", "minimum": 0}, "column": {"type": "integer", "minimum": 0},
+        "rowspan": {"type": "integer", "minimum": 1}, "colspan": {"type": "integer", "minimum": 1},
+        "role": {"enum": ["data", "row_header", "column_header"]},
+        "headers": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^cell-(0|[1-9][0-9]*)$"}},
+        "unit": {"type": "string", "maxLength": 32},
+        "source_bbox": {"oneOf": [{"type": "null"}, {"$ref": "foipop.record-artifact.v1.json#/$defs/box"}]},
+        "raw": {"type": "string"},
+        "value": {"oneOf": [{"type": "null"}, {"type": "string", "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$", "maxLength": 64}]},
+        "format": {"type": "object", "additionalProperties": false, "required": ["locale", "unit", "percent"], "properties": {"locale": {"enum": ["en-CA", "fr-CA"]}, "unit": {"type": "string", "maxLength": 32}, "percent": {"enum": ["none", "points", "fraction"]}}},
+        "state": {"enum": ["present", "blank", "missing", "unreadable", "redacted", "unresolved"]},
+        "basis": {"enum": ["printed", "transcription", "unknown", "unresolved", "redacted"]},
+        "verification": {"enum": ["verified", "unverified", "residual"]},
+        "reason": {"oneOf": [{"type": "null"}, {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"}]},
+        "witnesses": {"type": "array", "items": {"$ref": "#/$defs/witness"}}
+      }
+    }
+  }
+}

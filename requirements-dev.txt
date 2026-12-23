@@ -1,0 +1,12 @@
+# Python dependencies for the pipeline scripts and tests (Python >= 3.12).
+# Exact pins for direct dependencies; `.venv/bin/pip install -r requirements-dev.txt`.
+jsonschema==4.26.0
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+pdfplumber==0.11.11
+pillow==13.0.0
+pypdf==7.4.2
+pypdfium2==5.16.0
+pytest==9.2.0
+referencing==0.37.0
+reportlab==5.2.0

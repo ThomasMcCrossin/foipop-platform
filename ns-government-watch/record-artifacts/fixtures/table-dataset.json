@@ -1,0 +1,735 @@
+{
+ "schema": "foipop.table-dataset/v1",
+ "dataset_id": "ds-405c1f688c26804abd99164808c4c727",
+ "record_id": "synthetic-dataset",
+ "block_id": "b-21dc9d51b7294652d6a7d95e2e4959a3",
+ "official_source_url": "https://example.org/source",
+ "official_pdf_url": "https://example.org/a.pdf",
+ "title": "Synthetic harbour costs",
+ "parts": [
+  {
+   "id": "part-0",
+   "pdf_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "page_number": 3,
+   "bbox": [
+    0.1,
+    0.2,
+    0.9,
+    0.62
+   ],
+   "transform": {
+    "mediabox": [
+     -11.537,
+     -11.509,
+     600.463,
+     780.491
+    ],
+    "cropbox": [
+     -11.537,
+     -11.509,
+     600.463,
+     780.491
+    ],
+    "rotation": 0,
+    "raster_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "raster_width": 2550,
+    "raster_height": 3300
+   }
+  },
+  {
+   "id": "part-1",
+   "pdf_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "page_number": 4,
+   "bbox": [
+    0.1,
+    0.1,
+    0.9,
+    0.36
+   ],
+   "transform": {
+    "mediabox": [
+     0,
+     0,
+     792,
+     612
+    ],
+    "cropbox": [
+     0,
+     0,
+     792,
+     612
+    ],
+    "rotation": 90,
+    "raster_sha256": null,
+    "raster_width": null,
+    "raster_height": null
+   }
+  }
+ ],
+ "row_count": 5,
+ "column_count": 3,
+ "cells": [
+  {
+   "id": "cell-0",
+   "part": "part-0",
+   "row": 0,
+   "column": 0,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "column_header",
+   "headers": [],
+   "unit": "",
+   "source_bbox": [
+    0.12,
+    0.22,
+    0.36,
+    0.32
+   ],
+   "raw": "Facility",
+   "value": null,
+   "state": "present",
+   "basis": "printed",
+   "verification": "verified",
+   "reason": null,
+   "witnesses": [
+    {
+     "ancestry": "pdf_text_layer",
+     "tool": {
+      "name": "pdfplumber",
+      "version": "0.11.4"
+     },
+     "read": "Facility",
+     "receipt_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+     "ancestry": "raster_ocr",
+     "tool": {
+      "name": "tesseract",
+      "version": "5.3.4"
+     },
+     "read": "Facility",
+     "receipt_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    }
+   ]
+  },
+  {
+   "id": "cell-1",
+   "part": "part-0",
+   "row": 0,
+   "column": 1,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "column_header",
+   "headers": [],
+   "unit": "",
+   "source_bbox": [
+    0.38,
+    0.22,
+    0.62,
+    0.32
+   ],
+   "raw": "Year",
+   "value": null,
+   "state": "present",
+   "basis": "printed",
+   "verification": "verified",
+   "reason": null,
+   "witnesses": [
+    {
+     "ancestry": "pdf_text_layer",
+     "tool": {
+      "name": "pdfplumber",
+      "version": "0.11.4"
+     },
+     "read": "Year",
+     "receipt_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+     "ancestry": "raster_ocr",
+     "tool": {
+      "name": "tesseract",
+      "version": "5.3.4"
+     },
+     "read": "Year",
+     "receipt_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    }
+   ]
+  },
+  {
+   "id": "cell-2",
+   "part": "part-0",
+   "row": 0,
+   "column": 2,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "column_header",
+   "headers": [],
+   "unit": "",
+   "source_bbox": [
+    0.64,
+    0.22,
+    0.88,
+    0.32
+   ],
+   "raw": "Amount ($)",
+   "value": null,
+   "state": "present",
+   "basis": "printed",
+   "verification": "verified",
+   "reason": null,
+   "witnesses": [
+    {
+     "ancestry": "pdf_text_layer",
+     "tool": {
+      "name": "pdfplumber",
+      "version": "0.11.4"
+     },
+     "read": "Amount ($)",
+     "receipt_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+     "ancestry": "raster_ocr",
+     "tool": {
+      "name": "tesseract",
+      "version": "5.3.4"
+     },
+     "read": "Amount ($)",
+     "receipt_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    }
+   ]
+  },
+  {
+   "id": "cell-3",
+   "part": "part-0",
+   "row": 1,
+   "column": 0,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "row_header",
+   "headers": [
+    "cell-0"
+   ],
+   "unit": "",
+   "source_bbox": [
+    0.12,
+    0.34,
+    0.36,
+    0.44
+   ],
+   "raw": "Harbour A",
+   "value": null,
+   "state": "present",
+   "basis": "printed",
+   "verification": "verified",
+   "reason": null,
+   "witnesses": [
+    {
+     "ancestry": "pdf_text_layer",
+     "tool": {
+      "name": "pdfplumber",
+      "version": "0.11.4"
+     },
+     "read": "Harbour A",
+     "receipt_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+     "ancestry": "raster_ocr",
+     "tool": {
+      "name": "tesseract",
+      "version": "5.3.4"
+     },
+     "read": "Harbour A",
+     "receipt_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    }
+   ]
+  },
+  {
+   "id": "cell-4",
+   "part": "part-0",
+   "row": 1,
+   "column": 1,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "data",
+   "headers": [
+    "cell-1",
+    "cell-3"
+   ],
+   "unit": "",
+   "source_bbox": [
+    0.38,
+    0.34,
+    0.62,
+    0.44
+   ],
+   "raw": "2016",
+   "value": null,
+   "state": "present",
+   "basis": "printed",
+   "verification": "verified",
+   "reason": null,
+   "witnesses": [
+    {
+     "ancestry": "pdf_text_layer",
+     "tool": {
+      "name": "pdfplumber",
+      "version": "0.11.4"
+     },
+     "read": "2016",
+     "receipt_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+     "ancestry": "raster_ocr",
+     "tool": {
+      "name": "tesseract",
+      "version": "5.3.4"
+     },
+     "read": "2016",
+     "receipt_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    }
+   ]
+  },
+  {
+   "id": "cell-5",
+   "part": "part-0",
+   "row": 1,
+   "column": 2,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "data",
+   "headers": [
+    "cell-2",
+    "cell-3"
+   ],
+   "unit": "$",
+   "source_bbox": [
+    0.64,
+    0.34,
+    0.88,
+    0.44
+   ],
+   "raw": "$80,865.40",
+   "value": "80865.40",
+   "state": "present",
+   "basis": "printed",
+   "verification": "verified",
+   "reason": null,
+   "witnesses": [
+    {
+     "ancestry": "pdf_text_layer",
+     "tool": {
+      "name": "pdfplumber",
+      "version": "0.11.4"
+     },
+     "read": "$80,865.40",
+     "receipt_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+     "ancestry": "raster_ocr",
+     "tool": {
+      "name": "tesseract",
+      "version": "5.3.4"
+     },
+     "read": "$80,865.40",
+     "receipt_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    }
+   ],
+   "format": {
+    "locale": "en-CA",
+    "unit": "$",
+    "percent": "none"
+   }
+  },
+  {
+   "id": "cell-6",
+   "part": "part-0",
+   "row": 2,
+   "column": 0,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "row_header",
+   "headers": [
+    "cell-0"
+   ],
+   "unit": "",
+   "source_bbox": [
+    0.12,
+    0.46,
+    0.36,
+    0.56
+   ],
+   "raw": "Harbour B",
+   "value": null,
+   "state": "present",
+   "basis": "printed",
+   "verification": "verified",
+   "reason": null,
+   "witnesses": [
+    {
+     "ancestry": "pdf_text_layer",
+     "tool": {
+      "name": "pdfplumber",
+      "version": "0.11.4"
+     },
+     "read": "Harbour B",
+     "receipt_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+     "ancestry": "raster_ocr",
+     "tool": {
+      "name": "tesseract",
+      "version": "5.3.4"
+     },
+     "read": "Harbour B",
+     "receipt_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    }
+   ]
+  },
+  {
+   "id": "cell-7",
+   "part": "part-0",
+   "row": 2,
+   "column": 1,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "data",
+   "headers": [
+    "cell-1",
+    "cell-6"
+   ],
+   "unit": "",
+   "source_bbox": [
+    0.38,
+    0.46,
+    0.62,
+    0.56
+   ],
+   "raw": "7 0-10.5",
+   "value": null,
+   "state": "present",
+   "basis": "printed",
+   "verification": "verified",
+   "reason": null,
+   "witnesses": [
+    {
+     "ancestry": "pdf_text_layer",
+     "tool": {
+      "name": "pdfplumber",
+      "version": "0.11.4"
+     },
+     "read": "7 0-10.5",
+     "receipt_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+     "ancestry": "raster_ocr",
+     "tool": {
+      "name": "tesseract",
+      "version": "5.3.4"
+     },
+     "read": "7 0-10.5",
+     "receipt_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    }
+   ]
+  },
+  {
+   "id": "cell-8",
+   "part": "part-0",
+   "row": 2,
+   "column": 2,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "data",
+   "headers": [
+    "cell-2",
+    "cell-6"
+   ],
+   "unit": "$",
+   "source_bbox": [
+    0.64,
+    0.46,
+    0.88,
+    0.56
+   ],
+   "raw": "555.00",
+   "value": "555.00",
+   "state": "present",
+   "basis": "transcription",
+   "verification": "unverified",
+   "reason": "single_witness",
+   "witnesses": [
+    {
+     "ancestry": "raster_ocr",
+     "tool": {
+      "name": "tesseract",
+      "version": "5.3.4"
+     },
+     "read": "555.00",
+     "receipt_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+    }
+   ]
+  },
+  {
+   "id": "cell-9",
+   "part": "part-1",
+   "row": 3,
+   "column": 0,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "row_header",
+   "headers": [
+    "cell-0"
+   ],
+   "unit": "",
+   "source_bbox": [
+    0.12,
+    0.12,
+    0.36,
+    0.22
+   ],
+   "raw": "Harbour C",
+   "value": null,
+   "state": "present",
+   "basis": "transcription",
+   "verification": "verified",
+   "reason": null,
+   "witnesses": [
+    {
+     "ancestry": "raster_ocr",
+     "tool": {
+      "name": "tesseract",
+      "version": "5.3.4"
+     },
+     "read": "Harbour C",
+     "receipt_sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+    },
+    {
+     "ancestry": "blind_vision",
+     "tool": {
+      "name": "reader-b",
+      "version": "2026-10"
+     },
+     "read": "Harbour C",
+     "receipt_sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+    }
+   ]
+  },
+  {
+   "id": "cell-10",
+   "part": "part-1",
+   "row": 3,
+   "column": 1,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "data",
+   "headers": [
+    "cell-1",
+    "cell-9"
+   ],
+   "unit": "",
+   "source_bbox": [
+    0.38,
+    0.12,
+    0.62,
+    0.22
+   ],
+   "raw": "",
+   "value": null,
+   "state": "redacted",
+   "basis": "redacted",
+   "verification": "residual",
+   "reason": "mask_contact",
+   "witnesses": []
+  },
+  {
+   "id": "cell-11",
+   "part": "part-1",
+   "row": 3,
+   "column": 2,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "data",
+   "headers": [
+    "cell-2",
+    "cell-9"
+   ],
+   "unit": "$",
+   "source_bbox": [
+    0.64,
+    0.12,
+    0.88,
+    0.22
+   ],
+   "raw": "",
+   "value": null,
+   "state": "unresolved",
+   "basis": "unresolved",
+   "verification": "residual",
+   "reason": "witness_disagreement",
+   "witnesses": []
+  },
+  {
+   "id": "cell-12",
+   "part": "part-1",
+   "row": 4,
+   "column": 0,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "row_header",
+   "headers": [
+    "cell-0"
+   ],
+   "unit": "",
+   "source_bbox": [
+    0.12,
+    0.24,
+    0.36,
+    0.34
+   ],
+   "raw": "",
+   "value": null,
+   "state": "blank",
+   "basis": "printed",
+   "verification": "verified",
+   "reason": null,
+   "witnesses": [
+    {
+     "ancestry": "pdf_text_layer",
+     "tool": {
+      "name": "pdfplumber",
+      "version": "0.11.4"
+     },
+     "read": "",
+     "receipt_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+     "ancestry": "raster_ocr",
+     "tool": {
+      "name": "tesseract",
+      "version": "5.3.4"
+     },
+     "read": "",
+     "receipt_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    }
+   ]
+  },
+  {
+   "id": "cell-13",
+   "part": "part-1",
+   "row": 4,
+   "column": 1,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "data",
+   "headers": [
+    "cell-1",
+    "cell-12"
+   ],
+   "unit": "",
+   "source_bbox": [
+    0.38,
+    0.24,
+    0.62,
+    0.34
+   ],
+   "raw": "12.5%",
+   "value": "0.125",
+   "state": "present",
+   "basis": "transcription",
+   "verification": "verified",
+   "reason": null,
+   "witnesses": [
+    {
+     "ancestry": "raster_ocr",
+     "tool": {
+      "name": "tesseract",
+      "version": "5.3.4"
+     },
+     "read": "12.5%",
+     "receipt_sha256": "8888888888888888888888888888888888888888888888888888888888888888"
+    },
+    {
+     "ancestry": "blind_vision",
+     "tool": {
+      "name": "reader-b",
+      "version": "2026-10"
+     },
+     "read": "12.4%",
+     "receipt_sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+    },
+    {
+     "ancestry": "adjudication",
+     "tool": {
+      "name": "adjudicator",
+      "version": "2026-10"
+     },
+     "read": "12.5%",
+     "receipt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+     "ancestry": "model_candidate",
+     "tool": {
+      "name": "legacy-cells",
+      "version": "v0.3"
+     },
+     "read": "12,5%",
+     "receipt_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   ],
+   "format": {
+    "locale": "en-CA",
+    "unit": "",
+    "percent": "fraction"
+   }
+  },
+  {
+   "id": "cell-14",
+   "part": "part-1",
+   "row": 4,
+   "column": 2,
+   "rowspan": 1,
+   "colspan": 1,
+   "role": "data",
+   "headers": [
+    "cell-2",
+    "cell-12"
+   ],
+   "unit": "$",
+   "source_bbox": [
+    0.64,
+    0.24,
+    0.88,
+    0.34
+   ],
+   "raw": "4.23E+09",
+   "value": null,
+   "state": "present",
+   "basis": "transcription",
+   "verification": "unverified",
+   "reason": "lossy_print",
+   "witnesses": [
+    {
+     "ancestry": "raster_ocr",
+     "tool": {
+      "name": "tesseract",
+      "version": "5.3.4"
+     },
+     "read": "4.23E+09",
+     "receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "text": "Synthetic fixture. Not a government record.",
+   "basis": "inference"
+  }
+ ],
+ "coverage": {
+  "total": 15,
+  "verified": 11,
+  "unverified": 2,
+  "residual": 2
+ },
+ "revision": "eb336fc1e0dccbf2a3cac1c609d2b221da7dba9974a63e894829466e562d69fc"
+}

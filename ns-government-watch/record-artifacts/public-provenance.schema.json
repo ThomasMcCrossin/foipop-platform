@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nsfoi.local/schemas/foipop.public-provenance.v1.json",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema", "record_id", "evidence"],
+  "properties": {
+    "schema": {"const": "foipop.public-provenance/v1"},
+    "record_id": {"$ref": "foipop.record-artifact.v1.json#/$defs/key"},
+    "evidence": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "asset_id", "source", "input_sha256", "source_image_sha256", "model_run_id", "prompt_version", "tool", "quality", "visibility"],
+      "properties": {
+        "id": {"$ref": "foipop.record-artifact.v1.json#/$defs/key"},
+        "asset_id": {"$ref": "foipop.record-artifact.v1.json#/$defs/key"},
+        "source": {"$ref": "foipop.record-artifact.v1.json#/$defs/source"},
+        "input_sha256": {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"},
+        "source_image_sha256": {"oneOf": [{"type": "null"}, {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"}]},
+        "model_run_id": {"oneOf": [{"type": "null"}, {"$ref": "foipop.record-artifact.v1.json#/$defs/key"}]},
+        "prompt_version": {"oneOf": [{"type": "null"}, {"$ref": "foipop.record-artifact.v1.json#/$defs/key"}]},
+        "tool": {"type": "object", "additionalProperties": false, "required": ["name", "version"], "properties": {"name": {"$ref": "foipop.record-artifact.v1.json#/$defs/key"}, "version": {"$ref": "foipop.record-artifact.v1.json#/$defs/key"}}},
+        "quality": {"$ref": "foipop.record-artifact.v1.json#/$defs/quality"},
+        "visibility": {"enum": ["visible", "redaction", "unresolved"]}
+      }
+    }}
+  },
+  "$defs": {
+    "seal_context": {
+      "description": "PRIVATE trusted selector receipt, passed independently of model/artifact JSON. Never export. The producer resolves source ownership and checks visibility before pinning evidence and selected content; hashes alone are not pixel certification.",
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "record_id", "sources", "evidence", "blocks", "record_sha256"],
+      "properties": {
+        "schema": {"enum": ["foipop.seal-context/v1", "foipop.seal-context/v2"]},
+        "census_sha256": {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"},
+        "assessment_sha256": {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"},
+        "publication_metadata": {"type": "object", "additionalProperties": false,
+          "required": ["title", "request_number", "organization", "published_date"],
+          "properties": {"title": {"type": "string"}, "request_number": {"type": "string"},
+            "organization": {"type": "string"}, "published_date": {"type": "string"}}},
+        "record_id": {"$ref": "foipop.record-artifact.v1.json#/$defs/key"},
+        "sources": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["asset_id", "pdf_sha256", "page_number", "source_image_sha256"],
+          "properties": {
+            "asset_id": {"$ref": "foipop.record-artifact.v1.json#/$defs/key"},
+            "pdf_sha256": {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"},
+            "page_number": {"type": "integer", "minimum": 1},
+            "source_image_sha256": {"oneOf": [{"type": "null"}, {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"}]}
+          }
+        }},
+        "evidence": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["id", "sha256"],
+          "properties": {"id": {"$ref": "foipop.record-artifact.v1.json#/$defs/key"}, "sha256": {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"}}
+        }},
+        "blocks": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["id", "sha256", "mask_receipt"],
+          "properties": {
+            "id": {"$ref": "foipop.record-artifact.v1.json#/$defs/block_id"},
+            "sha256": {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"},
+            "mask_receipt": {"oneOf": [{"type": "null"}, {
+              "type": "object", "additionalProperties": false,
+              "required": ["method", "source_image_sha256", "output_sha256", "bbox", "mask_revision_sha256"],
+              "properties": {
+                "method": {"const": "raster-mask/v1"},
+                "source_image_sha256": {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"},
+                "output_sha256": {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"},
+                "bbox": {"$ref": "foipop.record-artifact.v1.json#/$defs/box"},
+                "mask_revision_sha256": {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"}
+              }
+            }]}
+          }
+        }},
+        "record_sha256": {"$ref": "foipop.record-artifact.v1.json#/$defs/digest"}
+      },
+      "allOf": [{"if": {"properties": {"schema": {"const": "foipop.seal-context/v2"}}},
+        "then": {"required": ["publication_metadata", "census_sha256", "assessment_sha256"]},
+        "else": {"not": {"anyOf": [{"required": ["publication_metadata"]}, {"required": ["census_sha256"]}, {"required": ["assessment_sha256"]}]}}}]
+    }
+  }
+}
