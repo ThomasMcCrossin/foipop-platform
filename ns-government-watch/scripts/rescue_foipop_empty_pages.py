@@ -9,7 +9,8 @@ later in one serialized pass by ``import_foipop_page_rescue.py``.
 Per page, in order:
 1. ``pdftotext -layout`` embedded text (the convention of existing ``embedded_text`` rows),
    ignoring the publisher's "Intended for Public Use" stamp.
-2. If that text is missing, garbled or the page is image-dominated, render the page and
+   The text is used only when ``foipop_text_visibility`` reports the page as clear.
+2. If that text is missing, unusable, garbled or the page is image-dominated, render the page and
    measure ink. Near-black pages are ``full_page_redaction``; near-white pages
    ``blank_page``; everything else goes to RapidOCR (CPU) with column-faithful line
    assembly, and the better candidate by dictionary-word count wins.
@@ -270,6 +271,8 @@ def process_page(task: dict[str, Any]) -> dict[str, Any]:
     import pypdfium2 as pdfium
     import pypdfium2.raw as pdfium_c
 
+    import foipop_text_visibility as visibility
+
     started = time.monotonic()
     n = task["page_number"]
     rec: dict[str, Any] = {k: task[k] for k in ("asset_id", "page_number", "reason", "prior_text_source", "bucket")}
@@ -293,7 +296,18 @@ def process_page(task: dict[str, Any]) -> dict[str, Any]:
                 bounds, form = form.get_matrix().on_rect(*bounds), form.container
             l, b, r, t = bounds
             image_cover = max(image_cover, max(0.0, min(r, pw) - max(l, 0)) * max(0.0, min(t, ph) - max(b, 0)) / max(pw * ph, 1))
-        pil = page.render(scale=RENDER_DPI / 72, grayscale=True).to_pil().convert("L")
+        checked = visibility.check_page(page, emb_core)
+        rec["text_visibility"] = checked
+        usable = checked["status"] == "clear"
+        if not usable:
+            emb_core = ""
+        # OCR reads what a viewer shows: annotations drawn, redaction annotation areas blacked out.
+        pil = page.render(scale=RENDER_DPI / 72, grayscale=True, draw_annots=True).to_pil().convert("L")
+        unreadable: list[int] = []
+        for x0, y0, x1, y1 in visibility.redaction_boxes(page, pil.width, pil.height, unreadable):
+            pil.paste(0, (x0, y0, x1, y1))
+        if unreadable:
+            checked["annotations_unreadable"] = True
         img = np.asarray(pil)
         dark = float((img < 100).mean())
         ink = float((img < 200).mean())
@@ -309,6 +323,8 @@ def process_page(task: dict[str, Any]) -> dict[str, Any]:
             "embedded_garbled": garbled,
         })
         text, source, conf, ocr_meta = emb_core, EMBEDDED_SOURCE, 100.0, None
+        if not usable:
+            source, conf = OCR_SOURCE, None
         if needs_ocr:
             items, _ = ocr_engine()(np.asarray(pil.convert("RGB")))
             items = items or []
