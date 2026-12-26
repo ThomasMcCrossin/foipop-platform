@@ -242,6 +242,20 @@ def write_state_dir(
     return directory
 
 
+def write_text_checks(path: Path, rows: list[tuple[str, int, str, str]]) -> Path:
+    path.write_text(
+        "".join(
+            json.dumps({
+                "asset_id": asset_id, "page_number": page, "text_sha256": sha(text),
+                "status": status, "version": "test-1",
+            }) + "\n"
+            for asset_id, page, text, status in rows
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
 def test_canonical_json_and_sql_str():
     assert builder.canonical_json({"b": 1, "a": "é"}) == '{"a":"é","b":1}'
     assert builder.canonical_json(["x", {"z": None, "a": True}]) == '["x",{"a":true,"z":null}]'
@@ -364,6 +378,19 @@ def test_write_activate_sql_receipt_evidence_and_stamp_refresh(tmp_path):
     # No stale chunks: exactly 3 statements each except possibly the last.
     for path in new_chunks[:-1]:
         assert len(path.read_text(encoding="utf-8").splitlines()) == 3
+
+
+def test_build_refuses_objects_left_by_an_earlier_build(tmp_path):
+    out = tmp_path / "build"
+    left = out / "r2_objects" / "objects" / "sha256" / ("f" * 64)
+    left.parent.mkdir(parents=True)
+    left.write_text("earlier", encoding="utf-8")
+    with pytest.raises(ValueError, match="already holds objects from an earlier build"):
+        builder.build_release(
+            out, **ORIGINS, d1_state_dir=write_state_dir(tmp_path / "state"), worktree=ROOT, records=build_records()
+        )
+    assert left.read_text(encoding="utf-8") == "earlier"
+    assert sorted(p.name for p in out.iterdir()) == ["r2_objects"]
 
 
 def test_build_release_dedupes_against_existing_sets(tmp_path):
@@ -613,11 +640,13 @@ def test_render_shard_preserves_ol_start_and_builds_release(tmp_path):
 
     state_dir = write_state_dir(tmp_path / "state")
     out = tmp_path / "build"
+    page_text = sqlite3.connect(canon_db).execute("SELECT text FROM foipop_pages").fetchone()[0]
     summary = builder.build_release(
         out,
         **ORIGINS,
         d1_state_dir=state_dir,
         db_path=canon_db,
+        text_checks=str(write_text_checks(tmp_path / "checks.jsonl", [("3357-nz25", 1, page_text, "clear")])),
         worktree=ROOT,
         shards=1,
         now_ms=1_700_000_000_000,
@@ -635,3 +664,195 @@ def test_render_shard_preserves_ol_start_and_builds_release(tmp_path):
     assert '<ol start="2">' in html
     assert "Second item continues" in html
     assert "Third item continues" in html
+
+
+WORD = "quillwort"
+PAGE_TEXT = (
+    f"Notes on {WORD}\n\nThe {WORD} survey cites 20(1) and lists [Redacted] entries.\n\n"
+    f"| {WORD} | count |\n|---|---|\n| {WORD} | 4 |\n"
+)
+
+
+MASKED_TEXT = "Kept opening words [Redacted] kept closing words"
+PLATE = {
+    "asset_id": "rec-one", "page_number": 1, "avif_rel": "rec-one/1.avif", "sha256": "b" * 64,
+    "mask_applied": True, "caption": f"Chart of {WORD}", "width": 800, "height": 600,
+}
+
+
+def render_one_page(
+    tmp_path: Path,
+    monkeypatch,
+    *,
+    text_source: str,
+    check: str | None,
+    verdict_note: str | None = None,
+    checks_file: bool = True,
+    **options: str,
+) -> tuple[dict, Path]:
+    """Build a one-page release. `check` is a status, "stale", or None for no row."""
+    db_path = tmp_path / "canon.sqlite"
+    connection = sqlite3.connect(db_path)
+    connection.executescript(
+        """
+        CREATE TABLE foipop_packages (asset_id TEXT PRIMARY KEY, request_number TEXT, decision_maker TEXT,
+            title TEXT, description TEXT, publication_date TEXT, date_closed TEXT, source_url TEXT,
+            download_url TEXT, pdf_sha256 TEXT, page_count INTEGER);
+        CREATE TABLE foipop_pages (asset_id TEXT NOT NULL, page_number INTEGER NOT NULL, text TEXT, text_source TEXT);
+        """
+    )
+    connection.execute(
+        "INSERT INTO foipop_packages VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        ("rec-one", "FOI-2026-009", "Synthetic Department", "Invented list", "Invented list",
+         "2026-01-02", "2026-01-02", "https://example.invalid/rec-one",
+         "https://example.invalid/rec-one.pdf", "a" * 64, 1),
+    )
+    connection.execute("INSERT INTO foipop_pages VALUES (?,?,?,?)", ("rec-one", 1, PAGE_TEXT, text_source))
+    connection.commit()
+    connection.close()
+
+    optional: dict[str, str] = dict(options)
+    if checks_file:
+        rows = []
+        if check == "stale":
+            rows = [("rec-one", 1, PAGE_TEXT + " earlier", "clear")]
+        elif check in ("masked", "masked_stale"):
+            stored = PAGE_TEXT + (" earlier" if check == "masked_stale" else "")
+            rows = [("rec-one", 1, stored, "masked")]
+        elif check is not None:
+            rows = [("rec-one", 1, PAGE_TEXT, check)]
+        path = write_text_checks(tmp_path / "checks.jsonl", rows)
+        if check in ("masked", "masked_stale"):
+            row = {**json.loads(path.read_text(encoding="utf-8")), "masked_text": MASKED_TEXT}
+            path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+        optional["text_checks"] = str(path)
+    if verdict_note is not None:
+        verdicts = tmp_path / "verdicts.jsonl"
+        verdicts.write_text(
+            json.dumps(["rec-one", 1, None, None, None, False, verdict_note, [], []]) + "\n", encoding="utf-8"
+        )
+        optional["verdicts"] = str(verdicts)
+    scans_db = tmp_path / "scans.sqlite"
+    connection = sqlite3.connect(scans_db)
+    connection.execute("CREATE TABLE page_images (asset_id TEXT, page_number INTEGER, width INTEGER, height INTEGER)")
+    connection.execute("INSERT INTO page_images VALUES ('rec-one', 1, 850, 1100)")
+    connection.commit()
+    connection.close()
+
+    # Keep shard_N.json so it is read back with the other emitted files.
+    real_unlink = Path.unlink
+    monkeypatch.setattr(
+        Path, "unlink",
+        lambda self, *a, **k: None if self.name.startswith("shard_") else real_unlink(self, *a, **k),
+    )
+    out = tmp_path / "build"
+    summary = builder.build_release(
+        out,
+        **ORIGINS,
+        d1_state_dir=write_state_dir(tmp_path / "state"),
+        db_path=db_path,
+        worktree=ROOT,
+        shards=1,
+        scans_db=str(scans_db),
+        now_ms=1_700_000_000_000,
+        **optional,
+    )
+    return summary, out
+
+
+def emitted_text(out: Path) -> str:
+    return "\n".join(p.read_bytes().decode("utf-8") for p in sorted(out.rglob("*")) if p.is_file())
+
+
+def record_json(out: Path) -> dict:
+    for path in (out / "r2_objects/objects/sha256").iterdir():
+        raw = path.read_text(encoding="utf-8")
+        if raw.startswith("{") and json.loads(raw).get("schema") == "foipop.record-artifact/v1":
+            return json.loads(raw)
+    raise AssertionError("record JSON not emitted")
+
+
+@pytest.mark.parametrize(
+    ("text_source", "check", "verdict_note"),
+    [
+        ("embedded_text", "covered", None),
+        ("embedded_text", "unsure", None),
+        ("embedded_text", None, f"Note about {WORD}"),
+        ("embedded_text", "stale", None),
+        ("ocr", "covered", f"Note about {WORD}"),
+    ],
+)
+def test_held_page_text_is_in_no_emitted_file(tmp_path, monkeypatch, text_source, check, verdict_note):
+    summary, out = render_one_page(
+        tmp_path, monkeypatch, text_source=text_source, check=check, verdict_note=verdict_note
+    )
+    everything = emitted_text(out)
+    assert WORD not in everything
+    assert (out / "shard_0.json").is_file()
+    assert "The text of this page is withheld. View the page image or the official PDF." in everything
+    assert "/records/rec-one/pages/1.avif" in everything
+    assert summary["text_held_pages"] == 1
+    quality = record_json(out)["quality"]
+    assert quality["ocr_quality"] == "unusable_ocr"
+    assert quality["confidence_bucket"] == "low"
+    assert quality["status"] == "unresolved"
+    assert quality["public_warning"] == ["reader_text_unavailable"]
+    facets = json.loads((out / "shard_0.json").read_text(encoding="utf-8"))[0]["facets"]
+    assert not [f for f in facets if f[0] in ("exemption", "has_tables")]
+
+
+def test_masked_page_publishes_only_the_masked_text(tmp_path, monkeypatch):
+    plates = tmp_path / "plates.jsonl"
+    plates.write_text(json.dumps(PLATE) + "\n", encoding="utf-8")
+    summary, out = render_one_page(
+        tmp_path, monkeypatch, text_source="embedded_text", check="masked",
+        verdict_note=f"Note about {WORD}", visual_plates=str(plates),
+    )
+    everything = emitted_text(out)
+    assert WORD not in everything
+    assert MASKED_TEXT in everything
+    assert (summary["text_held_pages"], summary["text_masked_pages"]) == (0, 1)
+    quality = record_json(out)["quality"]
+    assert quality["confidence_bucket"] == "medium"
+    assert "redaction_present" in quality["public_warning"]
+
+
+def test_masked_row_for_changed_text_holds_the_page(tmp_path, monkeypatch):
+    summary, out = render_one_page(tmp_path, monkeypatch, text_source="embedded_text", check="masked_stale")
+    everything = emitted_text(out)
+    assert WORD not in everything
+    assert MASKED_TEXT not in everything
+    assert (summary["text_held_pages"], summary["text_masked_pages"]) == (1, 0)
+
+
+def test_clear_page_text_is_published(tmp_path, monkeypatch):
+    summary, out = render_one_page(tmp_path, monkeypatch, text_source="embedded_text", check="clear")
+    assert WORD in emitted_text(out)
+    assert summary["text_held_pages"] == 0
+
+
+def test_embedded_text_without_a_checks_file_fails(tmp_path, monkeypatch):
+    with pytest.raises(RuntimeError, match="Missing --text-checks"):
+        render_one_page(tmp_path, monkeypatch, text_source="embedded_text", check=None, checks_file=False)
+
+
+@pytest.mark.parametrize(
+    ("text_source", "verdict_note", "ocr_quality", "confidence"),
+    [
+        ("ocr", None, "usable_ocr", "medium"),
+        ("rapidocr_invented", None, "usable_ocr", "medium"),
+        ("tesseract_tsv_text", "Checked", "usable_ocr", "medium"),
+        ("vlm_invented", "Checked", "good_ocr", "medium"),
+        ("vlm_invented", None, "good_ocr", "medium"),
+        ("embedded_text", None, "embedded_exact", "medium"),
+        ("embedded_text", "Checked", "embedded_exact", "high"),
+    ],
+)
+def test_confidence_label_by_text_source(tmp_path, monkeypatch, text_source, verdict_note, ocr_quality, confidence):
+    _, out = render_one_page(
+        tmp_path, monkeypatch, text_source=text_source, check="clear", verdict_note=verdict_note
+    )
+    quality = record_json(out)["quality"]
+    assert (quality["ocr_quality"], quality["confidence_bucket"]) == (ocr_quality, confidence)
+    facets = json.loads((out / "shard_0.json").read_text(encoding="utf-8"))[0]["facets"]
+    assert ["confidence_bucket", confidence] in facets

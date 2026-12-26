@@ -107,6 +107,7 @@ const { values: args } = parseArgs({
     "css-sha": { type: "string" },
     "css-size": { type: "string" },
     verdicts: { type: "string" },
+    "text-checks": { type: "string" },
     "scans-db": { type: "string" },
     "related-map": { type: "string" },
     "visual-plates": { type: "string" },
@@ -139,6 +140,7 @@ const outDir = requireArg("out");
 const cssSha = requireArg("css-sha");
 const cssSize = requireInt("css-size", { min: 0 });
 const verdictsPath = args.verdicts ?? "";
+const textChecksPath = args["text-checks"] ?? "";
 const scansDbPath = args["scans-db"] ?? "";
 const relatedMapPath = args["related-map"] ?? "";
 const visualPlatesPath = args["visual-plates"] ?? "";
@@ -168,7 +170,42 @@ function capTo(value, ceiling, order) {
   if (v < 0 || c < 0) return value;
   return v <= c ? value : ceiling;
 }
-export const verdictStats = { pages: 0, applied: 0, missing: 0, fabricatedDropped: 0, preferScan: 0, notes: 0 };
+export const verdictStats = { pages: 0, applied: 0, missing: 0, fabricatedDropped: 0, preferScan: 0, notes: 0, textHeld: 0, textMasked: 0 };
+
+// ---------------------------------------------------------------------------
+// Text checks: per-page visibility results. Embedded text is published only for a page with a
+// "clear" row whose text_sha256 matches the stored text. A "covered" or "unsure" row holds the
+// page whatever its text source. A "masked" row supplies the text to publish instead of the stored
+// text; if the stored text has changed since the check, the page is held.
+// ---------------------------------------------------------------------------
+const WITHHELD_NOTE = "The text of this page is withheld. View the page image or the official PDF.";
+const clearTextByPage = new Map();
+const heldByCheck = new Set();
+const maskedByPage = new Map();
+if (textChecksPath) {
+  for (const line of fs.readFileSync(textChecksPath, "utf8").split("\n")) {
+    if (!line.trim()) continue;
+    const row = JSON.parse(line);
+    const key = `${row.asset_id}\u0000${row.page_number}`;
+    if (row.status === "covered" || row.status === "unsure") heldByCheck.add(key);
+    else if (row.status === "masked") {
+      if (typeof row.masked_text !== "string" || !row.masked_text.includes("[Redacted]") || maskedByPage.has(key)) {
+        throw new Error(`--text-checks: bad masked row for ${row.asset_id} page ${row.page_number}`);
+      }
+      maskedByPage.set(key, row);
+    } else if (row.status === "clear") {
+      if (!clearTextByPage.has(key)) clearTextByPage.set(key, new Set());
+      clearTextByPage.get(key).add(row.text_sha256);
+    } else throw new Error(`--text-checks: unknown status ${JSON.stringify(row.status)}`);
+  }
+}
+function isTextHeld(assetId, page) {
+  const key = `${assetId}\u0000${page.page_number}`;
+  if (heldByCheck.has(key)) return true;
+  if (maskedByPage.has(key)) return maskedByPage.get(key).text_sha256 !== sha256Buf(Buffer.from(page.text ?? "", "utf8"));
+  if (page.text_source !== "embedded_text" || !page.text.trim()) return false;
+  return !clearTextByPage.get(key)?.has(sha256Buf(Buffer.from(page.text, "utf8")));
+}
 
 const objDir = path.join(outDir, "r2_objects", "objects", "sha256");
 fs.mkdirSync(objDir, { recursive: true });
@@ -361,6 +398,12 @@ const relMap = relatedMapPath && fs.existsSync(relatedMapPath)
   ? JSON.parse(fs.readFileSync(relatedMapPath, "utf8"))
   : {};
 const db = new DatabaseSync(dbPath, { open: true, readOnly: true });
+if (!textChecksPath && db.prepare(
+  `SELECT 1 AS present FROM foipop_pages
+    WHERE text_source = 'embedded_text' AND trim(coalesce(text, ''), char(9, 10, 11, 12, 13, 32)) <> '' LIMIT 1`
+).get()) {
+  throw new Error("Missing --text-checks: the database has embedded_text pages with text, and their visibility results are required.");
+}
 
 // #151 Option B: page scans from page-images-v1/state.sqlite (same query as foipop_compact_projection.py).
 const scanMap = new Map();
@@ -428,14 +471,14 @@ function splitPipeRow(line) {
 function qualityForSource(src, hasRedaction) {
   let ocrQuality = "good_ocr";
   if (src === "embedded_text") ocrQuality = "embedded_exact";
-  else if (src === "ocr" || src === "rapidocr_delta_anchor_20261205") ocrQuality = "usable_ocr";
+  else if (src === "ocr" || src.startsWith("rapidocr_") || src.startsWith("tesseract_")) ocrQuality = "usable_ocr";
   const warnings = [];
   if (hasRedaction) warnings.push("redaction_present");
   return {
     status: "validated",
     public_warning: warnings,
     ocr_quality: ocrQuality,
-    confidence_bucket: ocrQuality === "usable_ocr" ? "medium" : "high",
+    confidence_bucket: src === "embedded_text" ? "high" : "medium",
   };
 }
 
@@ -466,7 +509,7 @@ function looksLikeEmailStart(lines, idx) {
 let wsRescued = 0;
 const blockStats = { table: 0, list: 0, heading: 0, email: 0, image: 0, paragraph: 0, redaction: 0 };
 
-function buildBlocksForPage(assetId, pdfSha, pnum, rawText, redactions, pageQuality) {
+function buildBlocksForPage(assetId, pdfSha, pnum, rawText, redactions, pageQuality, held = false, masked = false) {
   const blocks = [];
   const evRef = `ev:${assetId}:p${pnum}`;
   let seq = 0;
@@ -493,7 +536,10 @@ function buildBlocksForPage(assetId, pdfSha, pnum, rawText, redactions, pageQual
   };
 
   // 1. Embed verified redaction-safe AVIF visual plate if present on this page
-  const plate = plateByPage.get(`${assetId}:${pnum}`);
+  // A held page gets the note and its redaction boxes only: no plate, text or extracted table.
+  // A masked page gets its masked text, and no plate or extracted table either.
+  if (held) addBlock("unresolved", { reason: WITHHELD_NOTE, visible_text: "" });
+  const plate = held || masked ? undefined : plateByPage.get(`${assetId}:${pnum}`);
   if (plate) {
     const cap = cleanInline(plate.caption || `Visual plate (page ${pnum})`) || `Visual plate (page ${pnum})`;
     addBlock("image", {
@@ -513,7 +559,7 @@ function buildBlocksForPage(assetId, pdfSha, pnum, rawText, redactions, pageQual
   }
 
   // 2. Parse structured page content (tables, emails, headings, lists, clean paragraphs)
-  const norm = (rawText || "").replace(/\r\n?/g, "\n").replace(/<br\s*\/?>/gi, "\n").trim();
+  const norm = (held ? "" : rawText || "").replace(/\r\n?/g, "\n").replace(/<br\s*\/?>/gi, "\n").trim();
   let pageHasTable = false;
   // Wave 3 (#137/#120): whitespace-aligned numeric tables with a header row become table blocks.
   const wsTables = new Map((process.env.WS_OFF ? [] : detectWhitespaceTables(norm)).filter((t) => t.header).map((t) => [t.start, t]));
@@ -677,7 +723,7 @@ function buildBlocksForPage(assetId, pdfSha, pnum, rawText, redactions, pageQual
   }
 
   // 3. If this page has a clean extracted CSV table in datasets_catalog.sqlite AND wasn't already rendered as a table block, embed it!
-  if (!pageHasTable) {
+  if (!held && !masked && !pageHasTable) {
     const dsMeta = cleanCsvByPage.get(`${assetId}:${pnum}`);
     if (dsMeta && datasetsDir) {
       const gzPath = path.join(datasetsDir, "csv_gz", `${dsMeta.csv_sha256}.csv.gz`);
@@ -801,6 +847,8 @@ for (const pkg of myPkgs) {
   };
 
   const pageQualities = [];
+  const heldPages = new Set();
+  const maskedPages = new Set();
   for (const pr of pageRows) {
     const v = verdicts.get(`${aid}\u0000${pr.page_number}`);
     verdictStats.pages++;
@@ -809,7 +857,12 @@ for (const pkg of myPkgs) {
     // A fabricated box is not a redaction: never draw or count it (#162).
     const pReds = v ? allReds.filter((r) => !v.fab.has(r.region_id)) : allReds;
     verdictStats.fabricatedDropped += allReds.length - pReds.length;
-    const hasRed = pReds.length > 0 || REDACT_TEXT_RE.test(pr.text);
+    const held = isTextHeld(aid, pr);
+    if (held) { heldPages.add(Number(pr.page_number)); verdictStats.textHeld++; }
+    const masked = !held && maskedByPage.has(`${aid}\u0000${pr.page_number}`);
+    // From here on the stored text of a masked page is not used.
+    if (masked) { pr.text = maskedByPage.get(`${aid}\u0000${pr.page_number}`).masked_text; maskedPages.add(Number(pr.page_number)); verdictStats.textMasked++; }
+    const hasRed = pReds.length > 0 || (!held && REDACT_TEXT_RE.test(pr.text));
     if (hasRed) anyRedaction = true;
     const pq = qualityForSource(pr.text_source, hasRed);
     if (v) {
@@ -818,16 +871,27 @@ for (const pkg of myPkgs) {
       pq.status = capTo(pq.status, v.reviewCap, STATUS_ORDER);
       for (const w of v.warns) if (!pq.public_warning.includes(w)) pq.public_warning.push(w);
       if (v.preferScan) verdictStats.preferScan++;
-      if (v.note) verdictStats.notes++;
+      if (v.note && !held && !masked) verdictStats.notes++;
+    }
+    // Nothing has checked a page without a verdict.
+    if (!v) pq.confidence_bucket = capTo(pq.confidence_bucket, "medium", CONF_ORDER);
+    if (masked) pq.confidence_bucket = capTo(pq.confidence_bucket, "medium", CONF_ORDER);
+    // An empty embedded_text page has no text to check and is not rated high.
+    if (!pr.text.trim()) pq.confidence_bucket = capTo(pq.confidence_bucket, "medium", CONF_ORDER);
+    if (held) {
+      pq.ocr_quality = "unusable_ocr";
+      pq.confidence_bucket = "low";
+      pq.status = "unresolved";
+      pq.public_warning.push("reader_text_unavailable");
     }
     pageQualities.push(pq);
     if (pq.ocr_quality === "embedded_exact") anyEmbedded = true;
     else if (pq.ocr_quality === "good_ocr") anyGood = true;
     else anyUsable = true;
 
-    const pageBlocks = buildBlocksForPage(aid, pdfSha, pr.page_number, pr.text, pReds, pq);
+    const pageBlocks = buildBlocksForPage(aid, pdfSha, pr.page_number, pr.text, pReds, pq, held, masked);
     for (const b of pageBlocks) blocks.push(b);
-    if (pr.text.trim()) {
+    if (!held && pr.text.trim()) {
       plainTextParts.push(`===== PAGE ${pr.page_number} =====\n${pr.text.trim()}`);
       const anchor = pageBlocks[0]?.id || `page-${pr.page_number}`;
       pushSegText(anchor, pr.text);
@@ -874,7 +938,9 @@ for (const pkg of myPkgs) {
     status: minBy(pageQualities.map((q) => q.status), STATUS_ORDER, "validated"),
     public_warning: recWarn,
     ocr_quality: recordOcrQuality,
-    confidence_bucket: minBy(pageQualities.map((q) => q.confidence_bucket), CONF_ORDER, recordOcrQuality === "usable_ocr" ? "medium" : "high"),
+    confidence_bucket: pageQualities.length
+      ? minBy(pageQualities.map((q) => q.confidence_bucket), CONF_ORDER, "high")
+      : "unknown",
   };
 
   const draft = {
@@ -907,9 +973,15 @@ for (const pkg of myPkgs) {
   if (org) pubMeta.organization = org;
   if (pubDate) pubMeta.published_date = pubDate;
   if (rawDesc) pubMeta.request_description = rawDesc;
+  // Held pages keep their scan, shown first, without the verdict note. Masked pages lose the note too.
+  const scans = (scanMap.get(aid) || []).map((s) => (heldPages.has(s.page)
+    ? { page: s.page, width: s.width, height: s.height, prefer_scan_default: true }
+    : maskedPages.has(s.page)
+      ? { page: s.page, width: s.width, height: s.height, ...(s.prefer_scan_default ? { prefer_scan_default: true } : {}) }
+      : s));
   let htmlStr;
   try {
-    htmlStr = await renderRecord(sealed, cssHref, pubMeta, [], related, scanMap.get(aid) || []);
+    htmlStr = await renderRecord(sealed, cssHref, pubMeta, [], related, scans);
   } catch (e) {
     errCount++;
     console.error(`[shard ${shardIdx}] renderRecord error on ${aid}:`, e.message);

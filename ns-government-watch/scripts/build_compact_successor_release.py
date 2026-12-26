@@ -596,15 +596,18 @@ def render_shards(
     css_sha: str,
     css_size: int,
     verdicts: str | None = None,
+    text_checks: str | None = None,
     scans_db: str | None = None,
     related_map: str | None = None,
     visual_plates: str | None = None,
     datasets_dir: str | None = None,
     batch_tag: str | None = None,
+    stats: dict[str, int] | None = None,
 ) -> list[dict[str, Any]]:
     shards = max(1, int(shards))
     optional = [
         ("--verdicts", verdicts),
+        ("--text-checks", text_checks),
         ("--scans-db", scans_db),
         ("--related-map", related_map),
         ("--visual-plates", visual_plates),
@@ -641,6 +644,10 @@ def render_shards(
         shard_path = Path(out) / f"shard_{index}.json"
         records.extend(json.loads(shard_path.read_text(encoding="utf-8")))
         shard_path.unlink()
+        if stats is not None:
+            shard_stats = json.loads((Path(out) / f"verdict_stats_{index}.json").read_text(encoding="utf-8"))
+            for key, value in shard_stats.items():
+                stats[key] = stats.get(key, 0) + value
     return records
 
 
@@ -654,6 +661,7 @@ def build_release(
     shards: int = 8,
     chunk_size: int = DEFAULT_CHUNK_SIZE,
     verdicts: str | None = None,
+    text_checks: str | None = None,
     scans_db: str | None = None,
     related_map: str | None = None,
     visual_plates: str | None = None,
@@ -674,6 +682,12 @@ def build_release(
     validate_origins(origin, staging_origin, alias_domains)
     t0_ms = _now_ms()
     out = Path(out)
+    # Every file under r2_objects is listed for upload, so it must come from this build only.
+    if any(not p.is_dir() for p in (out / "r2_objects").rglob("*")):
+        raise ValueError(
+            f"{out / 'r2_objects'} already holds objects from an earlier build; "
+            "use a new --out directory (nothing was deleted)"
+        )
     out.mkdir(parents=True, exist_ok=True)
     worktree = Path(worktree).resolve() if worktree else Path(__file__).resolve().parents[2]
     db_path = Path(db_path or runtime_paths.canonical_database())
@@ -697,6 +711,7 @@ def build_release(
     (obj_dir / css_sha).write_bytes(css_bytes)
     r2_meta: dict[str, str] = {f"objects/sha256/{css_sha}": "text/css; charset=utf-8"}
 
+    render_stats: dict[str, int] = {}
     if records is None:
         script = Path(__file__).resolve().parent / "compact_successor_render_shard.mjs"
         if not script.exists():
@@ -712,11 +727,13 @@ def build_release(
             css_sha=css_sha,
             css_size=css_size,
             verdicts=verdicts,
+            text_checks=text_checks,
             scans_db=scans_db,
             related_map=related_map,
             visual_plates=visual_plates,
             datasets_dir=datasets_dir,
             batch_tag=batch_tag,
+            stats=render_stats,
         )
     else:
         records = list(records)
@@ -946,6 +963,8 @@ def build_release(
         "search_changes": len(search_changes),
         "new_segment_ids": [max_segment_id + 1, seg_end],
         "content_rows": len(content_rows),
+        "text_held_pages": render_stats.get("textHeld", 0),
+        "text_masked_pages": render_stats.get("textMasked", 0),
         "r2_objects": len(r2_list),
         "r2_mb": round(sum(item["size"] for item in r2_list) / 1_000_000, 1),
         "wall_seconds": round((_now_ms() - t0_ms) / 1000, 1),
@@ -969,6 +988,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--shards", type=int, default=8)
     parser.add_argument("--chunk-size", type=int, default=DEFAULT_CHUNK_SIZE)
     parser.add_argument("--verdicts")
+    parser.add_argument("--text-checks", help="JSONL visibility results per page; required when the database has embedded_text pages")
     parser.add_argument("--scans-db")
     parser.add_argument("--related-map")
     parser.add_argument("--visual-plates")
@@ -1009,6 +1029,7 @@ def main(argv: list[str] | None = None) -> int:
         shards=args.shards,
         chunk_size=args.chunk_size,
         verdicts=args.verdicts,
+        text_checks=args.text_checks,
         scans_db=args.scans_db,
         related_map=args.related_map,
         visual_plates=args.visual_plates,

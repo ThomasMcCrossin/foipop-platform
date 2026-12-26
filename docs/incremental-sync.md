@@ -158,11 +158,24 @@ hostname) is generated.
   --staging-origin https://staging.example.org \
   --alias-domain www.records.example.org \
   --worktree <repo-root> \
+  --text-checks <text-checks.jsonl> \
   --shards 8 \
   --r2-bucket <r2-bucket> \
   --d1-database-name <release-d1-name> \
   --batch-tag <release-tag> \
   --beta-banner 0
+```
+
+`--text-checks` is required when the database holds text taken from a PDF's own text
+layer. `scripts/foipop_text_visibility.py` writes it: one row per page, saying whether
+the words of the layer are visible on the rendered page. Pages that are not `clear` are
+published with a withheld note and their page image. A `masked` row (written from
+`masked_text()`) publishes the page with `[Redacted]` in place of the words that are not
+visible.
+
+```bash
+.venv/bin/python scripts/foipop_text_visibility.py \
+  --database <canonical.sqlite> --pdf-dir <pdf-dir> --out <text-checks.jsonl>
 ```
 
 Then follow the release plan: apply the insert-only SQL to D1, deploy the Worker
